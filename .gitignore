@@ -1,0 +1,24 @@
+# Build output
+cmake-build-debug/
+cmake-build-release/
+build/
+
+# CMake generated
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+Makefile
+CLAUDE.md
+install_manifest.txt
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*~
+
+# Audio source files (too large for git)
+sources/
+
+# External reference repo (jack-example-tools) — not a dependency
+references/
