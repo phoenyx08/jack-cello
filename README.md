@@ -42,13 +42,15 @@ On startup all WAV samples are loaded into memory — there is no disk I/O durin
 
 **MIDI → sample selection:**
 
-| Velocity | Loudness |
-|----------|----------|
-| 0 – 42   | pianissimo |
-| 43 – 84  | mezzo-piano |
-| 85 – 127 | fortissimo |
+| Velocity  | Loudness    |
+|-----------|-------------|
+| 0 – 25    | pianissimo  |
+| 26 – 51   | piano       |
+| 52 – 76   | mezzo-piano |
+| 77 – 102  | forte       |
+| 103 – 127 | fortissimo  |
 
-`forte` and `fortissimo` are treated as equivalent; so are `piano` and `pianissimo`. If a loudness level is missing for a given note the nearest available one is used as a fallback.
+All five loudness levels from the sample library are used directly. If a level is missing for a given note, the nearest available level is substituted at load time.
 
 **Note lifecycle:**
 - **Note-on** — sample starts with a short 5 ms gain ramp to avoid a click transient.

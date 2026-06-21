@@ -22,3 +22,6 @@ sources/
 
 # External reference repo (jack-example-tools) — not a dependency
 references/
+
+# Development session reports
+reports/

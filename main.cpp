@@ -15,7 +15,14 @@
 // Types
 // ---------------------------------------------------------------------------
 
-enum Loudness { SOFT = 0, MEDIUM = 1, LOUD = 2, LOUDNESS_COUNT = 3 };
+enum Loudness {
+    PIANISSIMO  = 0,
+    PIANO       = 1,
+    MEZZO_PIANO = 2,
+    FORTE       = 3,
+    FORTISSIMO  = 4,
+    LOUDNESS_COUNT = 5
+};
 
 struct Sample {
     std::vector<float> frames;
@@ -102,11 +109,14 @@ static void load_samples(const char* root) {
     // Prefer longer samples since we stop on note-off
     static const char* lengths[] = {"15", "1", "05", "025", nullptr};
 
-    // forte == fortissimo, piano == pianissimo per project decision
-    static const char* loud_names[]   = {"fortissimo", "forte",   nullptr};
-    static const char* medium_names[] = {"mezzo-piano",           nullptr};
-    static const char* soft_names[]   = {"pianissimo", "piano",   nullptr};
-    static const char** by_loudness[] = {soft_names, medium_names, loud_names};
+    // One filename per level, softness ascending
+    static const char* loudness_files[LOUDNESS_COUNT] = {
+        "pianissimo",
+        "piano",
+        "mezzo-piano",
+        "forte",
+        "fortissimo",
+    };
 
     int loaded = 0, missing = 0;
 
@@ -117,48 +127,52 @@ static void load_samples(const char* root) {
         for (int l = 0; l < LOUDNESS_COUNT; l++) {
             Sample& s = sample_bank[n][l];
             for (int li = 0; lengths[li] && !s.valid(); li++) {
-                for (int fi = 0; by_loudness[l][fi] && !s.valid(); fi++) {
-                    std::string path = std::string(root) + "/" +
-                                       lengths[li] + "/" + nn + "/" +
-                                       by_loudness[l][fi] + ".wav";
-                    if (load_wav(path, s)) loaded++;
-                }
+                std::string path = std::string(root) + "/" +
+                                   lengths[li] + "/" + nn + "/" +
+                                   loudness_files[l] + ".wav";
+                if (load_wav(path, s)) loaded++;
             }
             if (!s.valid()) missing++;
         }
     }
 
-    // Fill loudness gaps with nearest available
+    // Fill loudness gaps: for each missing slot scan outward (lower first, then
+    // higher) and copy the nearest available level.
     for (int n = 0; n < 128; n++) {
-        if (!sample_bank[n][MEDIUM].valid()) {
-            if      (sample_bank[n][LOUD].valid()) sample_bank[n][MEDIUM] = sample_bank[n][LOUD];
-            else if (sample_bank[n][SOFT].valid()) sample_bank[n][MEDIUM] = sample_bank[n][SOFT];
-        }
-        if (!sample_bank[n][LOUD].valid()) {
-            if      (sample_bank[n][MEDIUM].valid()) sample_bank[n][LOUD] = sample_bank[n][MEDIUM];
-            else if (sample_bank[n][SOFT].valid())   sample_bank[n][LOUD] = sample_bank[n][SOFT];
-        }
-        if (!sample_bank[n][SOFT].valid()) {
-            if      (sample_bank[n][MEDIUM].valid()) sample_bank[n][SOFT] = sample_bank[n][MEDIUM];
-            else if (sample_bank[n][LOUD].valid())   sample_bank[n][SOFT] = sample_bank[n][LOUD];
+        for (int l = 0; l < LOUDNESS_COUNT; l++) {
+            if (sample_bank[n][l].valid()) continue;
+            for (int d = 1; d < LOUDNESS_COUNT; d++) {
+                if (l - d >= 0 && sample_bank[n][l - d].valid()) {
+                    sample_bank[n][l] = sample_bank[n][l - d];
+                    break;
+                }
+                if (l + d < LOUDNESS_COUNT && sample_bank[n][l + d].valid()) {
+                    sample_bank[n][l] = sample_bank[n][l + d];
+                    break;
+                }
+            }
         }
     }
 
-    printf("Loaded %d samples (%d notes/loudness combos filled from fallback)\n",
+    printf("Loaded %d samples (%d notes/loudness combos filled from nearest fallback)\n",
            loaded, missing);
 }
 
 // ---------------------------------------------------------------------------
-// Velocity -> loudness
-//   0–42:   soft   (pianissimo)
-//   43–84:  medium (mezzo-piano)
-//   85–127: loud   (fortissimo)
+// Velocity -> loudness  (128 values split into 5 bands)
+//   0–25:    pianissimo
+//   26–51:   piano
+//   52–76:   mezzo-piano
+//   77–102:  forte
+//   103–127: fortissimo
 // ---------------------------------------------------------------------------
 
 static Loudness velocity_to_loudness(uint8_t vel) {
-    if (vel < 43) return SOFT;
-    if (vel < 85) return MEDIUM;
-    return LOUD;
+    if (vel < 26)  return PIANISSIMO;
+    if (vel < 52)  return PIANO;
+    if (vel < 77)  return MEZZO_PIANO;
+    if (vel < 103) return FORTE;
+    return FORTISSIMO;
 }
 
 // ---------------------------------------------------------------------------
